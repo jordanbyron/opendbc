@@ -1,4 +1,5 @@
 import unittest
+from itertools import product
 
 from opendbc.can import CANPacker, CANParser
 from opendbc.can.dbc import DBC as CANDBC
@@ -22,6 +23,22 @@ class TestSubaruFingerprint(unittest.TestCase):
 class TestSubaruImprezaTorque(unittest.TestCase):
   def _cp(self, car, on):
     return CarInterface.get_params(car, gen_empty_fingerprint(), [], False, False, False, increased_steer_torque=on)
+
+  def test_blind_spot_detection_is_independent_of_torque_and_resume(self):
+    for platform, bsm, torque, resume in product((CAR.SUBARU_IMPREZA, CAR.SUBARU_ASCENT, CAR.SUBARU_FORESTER), (False, True), (False, True), (False, True)):
+      with self.subTest(platform=platform, bsm=bsm, torque=torque, resume=resume):
+        fp = gen_empty_fingerprint()
+        if bsm:
+          fp[0][0x228] = 8
+        CP = CarInterface.get_params(platform, fp, [], False, False, False, increased_steer_torque=torque)
+        if resume:
+          CarInterface.enable_stop_and_go(CP)
+        raised = torque and platform == CAR.SUBARU_IMPREZA
+        self.assertEqual(bool(CP.flags & SubaruFlags.HAS_BSM), bsm)
+        self.assertEqual(bool(CP.flags & SubaruFlags.IMPREZA_TORQUE), raised)
+        self.assertEqual(bool(CP.flags & SubaruFlags.SNG), resume)
+        self.assertEqual(bool(CP.safetyConfigs[0].safetyParam & SubaruSafetyFlags.IMPREZA_TORQUE), raised)
+        self.assertEqual(CarControllerParams(CP).STEER_MAX, 3071 if raised else 2047)
 
   def test_off_is_stock(self):
     CP = self._cp(CAR.SUBARU_IMPREZA, False)

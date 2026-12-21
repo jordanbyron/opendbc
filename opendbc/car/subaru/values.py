@@ -1,5 +1,5 @@
 from dataclasses import dataclass, field
-from enum import Enum, IntFlag
+from enum import Enum, IntFlag, unique
 
 from opendbc.car import Bus, CarSpecs, DbcDict, PlatformConfig, Platforms, uds
 from opendbc.car.structs import CarParams
@@ -56,6 +56,7 @@ class CarControllerParams:
   BRAKE_LOOKUP_V = [BRAKE_MAX, BRAKE_MIN]
 
 
+@unique
 class SubaruSafetyFlags(IntFlag):
   GEN2 = 1
   LONG = 2
@@ -64,6 +65,7 @@ class SubaruSafetyFlags(IntFlag):
   SNG = 16
 
 
+@unique
 class SubaruFlags(IntFlag):
   # Detected flags
   SEND_INFOTAINMENT = 1
@@ -81,8 +83,8 @@ class SubaruFlags(IntFlag):
   LKAS_ANGLE = 64
 
   # User-enabled flags, set from a Param in interface.py — never from platform config
-  IMPREZA_TORQUE = 128
   SNG = 256
+  IMPREZA_TORQUE = 512
 
 
 GLOBAL_ES_ADDR = 0x787
