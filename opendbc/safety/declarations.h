@@ -278,6 +278,8 @@ typedef struct {
 typedef struct {
   // This can be set by the safety hooks
   bool controls_allowed;
+  bool aol_supported;
+  bool aol_allowed;
   bool relay_malfunction;
   bool gas_pressed;
   bool gas_pressed_prev;
@@ -377,6 +379,8 @@ typedef struct {
   bool nissan_alt_eps;
 
   bool subaru_gen2;
+  bool subaru_sng;
+  bool subaru_impreza_torque;
   bool subaru_pg_reversed_driver_torque;
 
   bool tesla_longitudinal;

@@ -62,6 +62,10 @@ void set_alternative_experience(int mode){
   safety_alternative_experience(mode);
 }
 
+int get_alternative_experience(void){
+  return safety_setup.alternative_experience;
+}
+
 void set_relay_malfunction(bool c){
   SAFETY_SET(relay_malfunction, c);
 }
@@ -94,6 +98,10 @@ bool get_regen_braking_prev(void){
   return safety.regen_braking_prev;
 }
 
+void set_steering_disengage(bool disengage){
+  SAFETY_SET(steering_disengage, disengage);
+}
+
 bool get_steering_disengage_prev(void){
   return safety.steering_disengage_prev;
 }
@@ -112,6 +120,14 @@ bool get_vehicle_moving(void){
 
 bool get_acc_main_on(void){
   return safety.acc_main_on;
+}
+
+bool get_aol_allowed(void){
+  return safety.aol_allowed;
+}
+
+bool get_aol_supported(void){
+  return safety.aol_supported;
 }
 
 float get_vehicle_speed_min(void){

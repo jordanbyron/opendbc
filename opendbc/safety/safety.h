@@ -186,9 +186,19 @@ static bool rx_msg_safety_check(const CANPacket_t *msg,
   return valid;
 }
 
+// Only modes that explicitly opt in may steer independently of cruise engagement.
+static bool aol_enabled(void) {
+  const int ALT_EXP_ALWAYS_ON_LATERAL = 32;
+  return safety.aol_supported && ((safety_setup.alternative_experience & ALT_EXP_ALWAYS_ON_LATERAL) != 0);
+}
+
 static bool rx_hook_copy(const CANPacket_t *msg) {
   bool valid = rx_msg_safety_check(msg, &safety_setup.current_safety_config, safety_setup.current_hooks);
   bool whitelisted = get_addr_check_index(msg, safety_setup.current_safety_config.rx_checks, safety_setup.current_safety_config.rx_checks_len) != -1;
+  // Revoke AOL immediately, until the next full RX health check.
+  if (!valid && aol_enabled()) {
+    safety.safety_rx_checks_invalid = true;
+  }
   if (valid && whitelisted) {
     safety_setup.current_hooks->rx(msg);
   }
@@ -288,6 +298,10 @@ static void tick_copy(void) {
   }
 
   safety.safety_rx_checks_invalid = rx_checks_invalid;
+  // CAN loss can prevent the next RX update from revoking steering.
+  if (rx_checks_invalid) {
+    safety.aol_allowed = false;
+  }
 }
 
 static void heartbeat_check_copy(void) {
@@ -320,6 +334,8 @@ static void generic_rx_checks(void) {
   disengage_on_press(safety.brake_pressed, &safety.brake_pressed_prev, safety.vehicle_moving);
   disengage_on_press(safety.regen_braking, &safety.regen_braking_prev, safety.vehicle_moving);
   disengage_on_press(safety.steering_disengage, &safety.steering_disengage_prev, false);
+
+  safety.aol_allowed = aol_enabled() && !safety.safety_rx_checks_invalid && !safety.steering_disengage && safety.acc_main_on;
 }
 
 static void stock_ecu_check(bool stock_ecu_detected) {
