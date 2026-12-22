@@ -1608,6 +1608,7 @@ class AlwaysOnLateralSafetyTestBase(SafetyTestBase, abc.ABC):
   def _prepare_aol_lateral(self):
     self.safety.set_controls_allowed(False)
     self._set_aol_experience(True)
+    self.safety.safety_heartbeat(False, True)
     self._set_aol_acc_main(True)
     self.assertTrue(self.safety.get_aol_allowed())
 
@@ -1622,12 +1623,14 @@ class AlwaysOnLateralSafetyTestBase(SafetyTestBase, abc.ABC):
 
   def test_always_on_lateral_not_allowed_without_alt_experience(self):
     self._set_aol_experience(False)
+    self.safety.safety_heartbeat(False, True)
     self._set_aol_acc_main(True)
     self.assertFalse(self.safety.get_aol_allowed())
     self._assert_aol_lateral(False)
 
   def test_always_on_lateral_allowed_flag(self):
     self._set_aol_experience(True)
+    self.safety.safety_heartbeat(False, True)
     self._set_aol_acc_main(True)
     self.assertTrue(self.safety.get_aol_allowed())
     self.assertFalse(self.safety.get_controls_allowed())
@@ -1641,9 +1644,56 @@ class AlwaysOnLateralSafetyTestBase(SafetyTestBase, abc.ABC):
         with self.subTest(experience=experience, main_on=main_on):
           self.safety.set_controls_allowed(False)
           self._set_aol_experience(experience)
+          self.safety.safety_heartbeat(False, True)
           self._set_aol_acc_main(main_on)
           self.assertEqual(experience and main_on, self.safety.get_aol_allowed())
           self._assert_aol_lateral(experience and main_on)
+
+  def test_lateral_requires_initial_heartbeat(self):
+    self._set_aol_experience(True)
+    self._set_aol_acc_main(True)
+    self._assert_aol_lateral(False)
+    self.safety.safety_heartbeat(False, True)
+    self._rx(self._aol_refresh_msg())
+    self._assert_aol_lateral(True)
+
+  def test_lateral_heartbeat_expiry(self):
+    for cruise in (False, True):
+      for silent in (False, True):
+        with self.subTest(cruise=cruise, silent=silent):
+          self._prepare_aol_lateral()
+          self.safety.set_controls_allowed(cruise)
+          for tick in range(1, 6):
+            if not silent:
+              self.safety.safety_heartbeat(False, False)
+            self.safety.safety_heartbeat_check()
+            for copy in (self.safety.safety_a, self.safety.safety_b):
+              self.assertEqual(copy.state.lateral_heartbeat_ticks, max(3 - tick, 0))
+              self.assertEqual(copy.state.aol_allowed, tick < 3)
+            self._rx(self._aol_refresh_msg())
+            self._assert_aol_lateral(tick < 3)
+          self.safety.safety_heartbeat(False, True)
+          self._assert_aol_lateral(False)
+          self._rx(self._aol_refresh_msg())
+          self._assert_aol_lateral(True)
+          self.assertFalse(self.safety.get_controls_allowed())
+
+  def test_independent_heartbeats(self):
+    for engaged in (False, True):
+      for lateral in (False, True):
+        with self.subTest(engaged=engaged, lateral=lateral):
+          self._prepare_aol_lateral()
+          self.safety.set_controls_allowed(True)
+          for _ in range(5):
+            self.safety.safety_heartbeat(engaged, lateral)
+            self.safety.safety_heartbeat_check()
+            self._rx(self._aol_refresh_msg())
+          for copy in (self.safety.safety_a, self.safety.safety_b):
+            self.assertEqual(copy.state.heartbeat_lateral, lateral)
+            self.assertEqual(copy.state.heartbeat_engaged, engaged)
+            self.assertEqual(copy.state.aol_allowed, lateral)
+            self.assertEqual(copy.state.controls_allowed, engaged)
+          self._assert_aol_lateral(engaged or lateral)
 
   def test_always_on_lateral_does_not_enable_longitudinal(self):
     self._prepare_aol_lateral()
@@ -1694,6 +1744,9 @@ class AlwaysOnLateralSafetyTestBase(SafetyTestBase, abc.ABC):
 
     self._reset_safety_hooks()
     self.assertFalse(self.safety.get_aol_allowed())
+    self._set_aol_acc_main(True)
+    self.assertFalse(self.safety.get_aol_allowed())
+    self.safety.safety_heartbeat(False, True)
     self._set_aol_acc_main(True)
     self.assertTrue(self.safety.get_aol_allowed())
     self._assert_aol_lateral(True)

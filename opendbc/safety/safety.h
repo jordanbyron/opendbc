@@ -305,6 +305,14 @@ static void tick_copy(void) {
 }
 
 static void heartbeat_check_copy(void) {
+  // Expire directly even if CAN stops. A fresh RX cannot renew the heartbeat.
+  if (safety.lateral_heartbeat_ticks > 0U) {
+    safety.lateral_heartbeat_ticks -= 1U;
+  }
+  if (safety.lateral_heartbeat_ticks == 0U) {
+    safety.aol_allowed = false;
+  }
+
   // exit controls allowed if unused by openpilot for a few seconds
   if (safety.controls_allowed && !safety.heartbeat_engaged) {
     safety.heartbeat_engaged_mismatches += 1U;
@@ -335,7 +343,8 @@ static void generic_rx_checks(void) {
   disengage_on_press(safety.regen_braking, &safety.regen_braking_prev, safety.vehicle_moving);
   disengage_on_press(safety.steering_disengage, &safety.steering_disengage_prev, false);
 
-  safety.aol_allowed = aol_enabled() && !safety.safety_rx_checks_invalid && !safety.steering_disengage && safety.acc_main_on;
+  safety.aol_allowed = aol_enabled() && (safety.lateral_heartbeat_ticks > 0U) && !safety.safety_rx_checks_invalid &&
+                       !safety.steering_disengage && safety.acc_main_on;
 }
 
 static void stock_ecu_check(bool stock_ecu_detected) {
@@ -453,9 +462,19 @@ void safety_tick(void) {
   (void)safety_redundancy_check(safety_states_equal());
 }
 
-void safety_heartbeat(bool engaged) {
-  safety_a.state.heartbeat_engaged = engaged;
-  safety_b.state.heartbeat_engaged = engaged;
+// Only a positive lateral request renews the three-tick window. It cannot enter
+// controls or grant steering without a subsequent eligible vehicle message.
+static void heartbeat_update(SafetyState *state, bool engaged, bool lateral) {
+  state->heartbeat_engaged = engaged;
+  state->heartbeat_lateral = lateral;
+  if (lateral) {
+    state->lateral_heartbeat_ticks = 3U;
+  }
+}
+
+void safety_heartbeat(bool engaged, bool lateral) {
+  heartbeat_update(&safety_a.state, engaged, lateral);
+  heartbeat_update(&safety_b.state, engaged, lateral);
 }
 
 void safety_alternative_experience(int alt_exp) {

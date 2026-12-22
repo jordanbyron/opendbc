@@ -259,6 +259,7 @@ class TestSubaruGen1ImprezaTorqueSngSafety(TestSubaruGen1TorqueStockLongitudinal
     self._reset_safety_hooks()
     self._rx_counters.clear()
     self._set_aol_experience(True)
+    self.safety.safety_heartbeat(False, True)
     for name, values in (("Throttle", {"Throttle_Pedal": 0}),
                          ("Steering_Torque", {"Steer_Torque_Sensor": 0}),
                          ("Wheel_Speeds", {s: 0 for s in ("FR", "FL", "RR", "RL")}),
