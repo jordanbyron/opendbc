@@ -248,7 +248,7 @@ bool get_longitudinal_allowed(void);
 uint32_t microsecond_timer_get(void);
 
 void safety_tick(void);
-void safety_heartbeat(bool engaged);
+void safety_heartbeat(bool engaged, bool lateral);
 void safety_heartbeat_check(void);
 void safety_alternative_experience(int alt_exp);
 
@@ -278,6 +278,8 @@ typedef struct {
 typedef struct {
   // This can be set by the safety hooks
   bool controls_allowed;
+  bool aol_supported;
+  bool aol_allowed;
   bool relay_malfunction;
   bool gas_pressed;
   bool gas_pressed_prev;
@@ -306,6 +308,8 @@ typedef struct {
   uint32_t ts_steer_req_mismatch_last;  // last timestamp steer req was mismatched with torque
 
   // state for controls_allowed timeout logic
+  bool heartbeat_lateral;             // latest steering request, also arms the backup siren
+  uint32_t lateral_heartbeat_ticks;   // fresh lateral request required before AOL can arm
   bool heartbeat_engaged;             // openpilot enabled, passed in heartbeat USB command
   uint32_t heartbeat_engaged_mismatches;  // count of mismatches between heartbeat_engaged and controls_allowed
 
@@ -377,6 +381,8 @@ typedef struct {
   bool nissan_alt_eps;
 
   bool subaru_gen2;
+  bool subaru_sng;
+  bool subaru_impreza_torque;
   bool subaru_pg_reversed_driver_torque;
 
   bool tesla_longitudinal;
